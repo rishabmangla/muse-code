@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Spelling Stars</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+         font-family:"Comic Sans MS","Chalkboard SE",system-ui,sans-serif; color:#fff; text-align:center;
+         background: radial-gradient(ellipse at 50% 120%, #3b2a6b 0%, #1d1440 50%, #0d0824 100%);
+         padding:20px 16px 32px; user-select:none; }
+  h1 { font-size:clamp(28px,7vw,44px); margin:4px 0 2px; }
+  .sub { opacity:.9; font-size:clamp(15px,4vw,19px); margin:0 0 14px; }
+  #progress { font-size:22px; letter-spacing:4px; min-height:30px; }
+  #picture { font-size:clamp(90px,26vw,150px); line-height:1.15; margin:6px 0 2px;
+             filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+  #slots { display:flex; gap:8px; justify-content:center; margin:14px 0 6px; flex-wrap:wrap; }
+  .slot { width:clamp(44px,13vw,62px); height:clamp(54px,16vw,74px); border-radius:14px;
+          border:3px dashed rgba(255,255,255,.45); background:rgba(255,255,255,.07);
+          font-size:clamp(28px,8vw,40px); font-weight:bold; display:flex; align-items:center; justify-content:center;
+          text-transform:uppercase; }
+  .slot.filled { border-style:solid; border-color:#ffd93d; background:rgba(255,217,61,.16); }
+  .slot.next { border-color:#fff; animation:pulse 1.2s ease-in-out infinite; }
+  .slot.hint { color:rgba(255,255,255,.45); }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.07)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  .shake { animation:shake .3s ease-in-out 2; }
+  #message { min-height:34px; font-size:clamp(19px,5vw,26px); font-weight:bold; margin:6px 0 10px; }
+  #tiles { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; max-width:560px; }
+  .tile { width:clamp(54px,15vw,72px); height:clamp(54px,15vw,72px); border-radius:16px; border:none; cursor:pointer;
+          font-family:inherit; font-size:clamp(28px,8vw,38px); font-weight:bold; text-transform:uppercase; color:#241547;
+          background:linear-gradient(180deg,#ffe873,#ffc93d); box-shadow:0 5px 0 #c98f12, 0 8px 14px rgba(0,0,0,.35); }
+  .tile:active { transform:translateY(4px); box-shadow:0 1px 0 #c98f12; }
+  .tile.used { visibility:hidden; }
+  .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:20px; }
+  .btn { font-family:inherit; font-size:19px; font-weight:bold; border:none; cursor:pointer; color:#fff;
+         padding:13px 24px; border-radius:999px; background:rgba(255,255,255,.14); border:3px solid rgba(255,255,255,.35); }
+  .btn:active { background:rgba(255,255,255,.28); }
+  .btn.big { background:linear-gradient(180deg,#6ee86e,#2fb84f); border-color:#b8ffc4; color:#06340f;
+             font-size:24px; padding:16px 40px; box-shadow:0 6px 0 #1c7a33; }
+  #levels { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:10px 0 4px; }
+  .lvl { font-family:inherit; font-size:18px; font-weight:bold; cursor:pointer; color:#fff; padding:10px 18px;
+         border-radius:999px; background:rgba(255,255,255,.1); border:3px solid rgba(255,255,255,.3); }
+  .lvl.on { background:#ffd93d; color:#241547; border-color:#fff3b0; }
+  .hidden { display:none !important; }
+  .confetti { position:fixed; top:-20px; width:12px; height:18px; border-radius:3px; pointer-events:none; z-index:9;
+              animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); } }
+  a.home { color:#cfc4ff; font-size:16px; margin-top:26px; }
+</style>
+</head>
+<body>
+  <h1>⭐ Spelling Stars ⭐</h1>
+  <p class="sub">Look at the picture, listen to the word, then tap the letters to spell it!</p>
+
+  <div id="start">
+    <div style="font-size:110px;line-height:1.2">🔤</div>
+    <p class="sub">Pick how long the words are:</p>
+    <div id="levels">
+      <button class="lvl" data-len="3">3 letters</button>
+      <button class="lvl" data-len="4">4 letters</button>
+      <button class="lvl" data-len="5">5 letters</button>
+      <button class="lvl" data-len="6">6 letters</button>
+      <button class="lvl on" data-len="0">Mix it up!</button>
+    </div>
+    <div class="row"><button class="btn big" id="playBtn">▶ Play</button></div>
+  </div>
+
+  <div id="game" class="hidden">
+    <div id="progress"></div>
+    <div id="picture"></div>
+    <div id="slots"></div>
+    <div id="message"></div>
+    <div id="tiles"></div>
+    <div class="row">
+      <button class="btn" id="hearBtn">🔊 Hear it</button>
+      <button class="btn" id="hintBtn">💡 Hint</button>
+      <button class="btn" id="undoBtn">⌫ Undo</button>
+    </div>
+  </div>
+
+  <div id="done" class="hidden">
+    <div style="font-size:110px;line-height:1.2">🏆</div>
+    <h1>You spelled them all!</h1>
+    <p class="sub" id="doneText"></p>
+    <div class="row"><button class="btn big" id="againBtn">▶ Play again</button></div>
+  </div>
+
+  <a class="home" href="../">← More games</a>
+
+<script>
+"use strict";
+const WORDS = [
+  // 3 letters
+  {w:"cat",e:"🐱"},{w:"dog",e:"🐶"},{w:"sun",e:"☀️"},{w:"bus",e:"🚌"},{w:"egg",e:"🥚"},
+  {w:"pig",e:"🐷"},{w:"cow",e:"🐮"},{w:"bee",e:"🐝"},{w:"ant",e:"🐜"},{w:"hat",e:"🎩"},
+  {w:"cup",e:"☕"},{w:"box",e:"📦"},{w:"key",e:"🔑"},{w:"map",e:"🗺️"},{w:"bed",e:"🛏️"},
+  {w:"fox",e:"🦊"},{w:"owl",e:"🦉"},{w:"bat",e:"🦇"},{w:"web",e:"🕸️"},{w:"jam",e:"🍓"},
+  // 4 letters
+  {w:"fish",e:"🐟"},{w:"bird",e:"🐦"},{w:"frog",e:"🐸"},{w:"cake",e:"🎂"},{w:"star",e:"⭐"},
+  {w:"moon",e:"🌙"},{w:"tree",e:"🌳"},{w:"book",e:"📖"},{w:"ball",e:"⚽"},{w:"milk",e:"🥛"},
+  {w:"duck",e:"🦆"},{w:"bear",e:"🐻"},{w:"lion",e:"🦁"},{w:"boat",e:"⛵"},{w:"rain",e:"🌧️"},
+  {w:"snow",e:"❄️"},{w:"kite",e:"🪁"},{w:"door",e:"🚪"},{w:"shoe",e:"👟"},{w:"leaf",e:"🍃"},
+  // 5 letters
+  {w:"apple",e:"🍎"},{w:"grape",e:"🍇"},{w:"horse",e:"🐴"},{w:"tiger",e:"🐯"},{w:"zebra",e:"🦓"},
+  {w:"house",e:"🏠"},{w:"train",e:"🚂"},{w:"plane",e:"✈️"},{w:"heart",e:"❤️"},{w:"smile",e:"😊"},
+  {w:"bread",e:"🍞"},{w:"pizza",e:"🍕"},{w:"snake",e:"🐍"},{w:"whale",e:"🐳"},{w:"cloud",e:"☁️"},
+  {w:"crown",e:"👑"},{w:"music",e:"🎵"},{w:"panda",e:"🐼"},{w:"koala",e:"🐨"},{w:"lemon",e:"🍋"},
+  // 6 letters
+  {w:"banana",e:"🍌"},{w:"monkey",e:"🐵"},{w:"rabbit",e:"🐰"},{w:"turtle",e:"🐢"},{w:"flower",e:"🌸"},
+  {w:"rocket",e:"🚀"},{w:"planet",e:"🪐"},{w:"orange",e:"🍊"},{w:"guitar",e:"🎸"},{w:"castle",e:"🏰"},
+  {w:"dragon",e:"🐉"},{w:"donkey",e:"🫏"},{w:"window",e:"🪟"},{w:"cookie",e:"🍪"},{w:"kitten",e:"🐱"},
+  {w:"puppy",e:"🐶"},{w:"school",e:"🏫"},{w:"soccer",e:"⚽"},{w:"winter",e:"⛄"},{w:"summer",e:"🏖️"}
+].filter(x => x.w.length >= 3 && x.w.length <= 6);
+
+const PRAISE = ["Great job! 🎉","You did it! ⭐","Super spelling! 🌟","Woo-hoo! 🎊","Amazing! 🏅"];
+const ROUND = 8;               // words per game
+let level = 0;                 // 0 = mix, else word length
+let queue = [], current = null, placed = [], tiles = [], mistakes = 0, doneCount = 0;
+
+const $ = id => document.getElementById(id);
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+
+document.querySelectorAll(".lvl").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".lvl").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); level = +b.dataset.len; speak(b.textContent.replace("!",""));
+}));
+
+function speak(text, rate) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = rate || 0.85; u.pitch = 1.1;
+    speechSynthesis.speak(u);
+  } catch (e) { /* no speech available — game still works */ }
+}
+function sayWord() {
+  if (!current) return;
+  speak(current.w + ". " + current.w.split("").join(", ") + ". " + current.w + "!", 0.75);
+}
+function beep(freq, dur, type) {
+  try {
+    const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.18, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (dur || 0.25));
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + (dur || 0.25));
+  } catch (e) {}
+}
+function confetti(n) {
+  const colors = ["#ffd93d","#6ee86e","#ff8fab","#6ec6ff","#c39bff","#ffb35c"];
+  for (let i=0;i<(n||40);i++) {
+    const d = document.createElement("div"); d.className = "confetti";
+    d.style.left = Math.random()*100 + "vw";
+    d.style.background = colors[i % colors.length];
+    d.style.animationDuration = (1.6 + Math.random()*1.6) + "s";
+    d.style.animationDelay = (Math.random()*0.4) + "s";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 3800);
+  }
+}
+
+function startGame() {
+  let pool = level ? WORDS.filter(x => x.w.length === level) : WORDS.slice();
+  if (!level) { // mix: gentle ramp from short to long
+    queue = [];
+    [3,3,4,4,5,5,6,6].forEach(len => {
+      const opts = shuffle(pool.filter(x => x.w.length === len && !queue.includes(x)));
+      if (opts[0]) queue.push(opts[0]);
+    });
+  } else {
+    queue = shuffle(pool).slice(0, ROUND);
+  }
+  doneCount = 0;
+  $("start").classList.add("hidden"); $("done").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  nextWord();
+}
+
+function nextWord() {
+  current = queue.shift();
+  if (!current) return finish();
+  placed = []; mistakes = 0;
+  $("picture").textContent = current.e;
+  $("message").textContent = "Can you spell it? Tap the letters! 👇";
+  $("progress").textContent = "⭐".repeat(doneCount) + "☆".repeat(ROUND - doneCount);
+  // tiles: the word's letters + a few extra letters as it gets longer
+  const extras = current.w.length <= 3 ? 2 : current.w.length <= 4 ? 3 : 4;
+  const alphabet = "abcdefghijklmnopqrstuvwxyz".split("").filter(c => !current.w.includes(c));
+  tiles = shuffle(current.w.split("").concat(shuffle(alphabet).slice(0, extras)))
+            .map(ch => ({ ch, used:false }));
+  render();
+  setTimeout(sayWord, 350);
+}
+
+function render(hintLetter) {
+  const slots = $("slots"); slots.innerHTML = "";
+  current.w.split("").forEach((ch, i) => {
+    const s = document.createElement("div"); s.className = "slot";
+    if (placed[i]) { s.textContent = placed[i].ch; s.classList.add("filled"); }
+    else if (i === placed.length) {
+      s.classList.add("next");
+      if (hintLetter) { s.textContent = ch; s.classList.add("hint"); }
+    }
+    slots.appendChild(s);
+  });
+  const box = $("tiles"); box.innerHTML = "";
+  tiles.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "tile" + (t.used ? " used" : ""); b.textContent = t.ch;
+    b.addEventListener("click", () => tapTile(t, b));
+    box.appendChild(b);
+  });
+}
+
+function tapTile(t, btn) {
+  if (t.used || placed.length >= current.w.length) return;
+  const want = current.w[placed.length];
+  if (t.ch === want) {
+    t.used = true; placed.push(t);
+    beep(520 + placed.length * 90, 0.22, "triangle");
+    speak(t.ch, 0.9);
+    if (placed.length === current.w.length) return wordDone();
+    $("message").textContent = placed.length === 1 ? "Good start! What's next?" : "Yes! Keep going!";
+    render();
+  } else {
+    mistakes++;
+    beep(180, 0.25, "sine");
+    btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+    $("message").textContent = mistakes >= 2
+      ? "Almost! The next letter sounds like “" + want.toUpperCase() + "”."
+      : "Oops, try another letter! 💪";
+    if (mistakes >= 2) render(true);   // show the next letter as a gentle hint
+  }
+}
+
+function wordDone() {
+  doneCount++;
+  render();
+  $("progress").textContent = "⭐".repeat(doneCount) + "☆".repeat(ROUND - doneCount);
+  $("message").textContent = PRAISE[Math.floor(Math.random()*PRAISE.length)] +
+    "  " + current.w.toUpperCase() + "!";
+  [523,659,784,1047].forEach((f,i) => setTimeout(() => beep(f, 0.35, "triangle"), i*130));
+  confetti(45);
+  speak(current.w + "! " + PRAISE[Math.floor(Math.random()*PRAISE.length)].replace(/[^a-zA-Z !]/g,""), 0.85);
+  setTimeout(nextWord, 2200);
+}
+
+function finish() {
+  $("game").classList.add("hidden"); $("done").classList.remove("hidden");
+  $("doneText").textContent = "You earned " + ROUND + " spelling stars! ⭐".repeat(1);
+  confetti(120);
+  speak("Wow! You spelled all the words! Great job, spelling star!", 0.85);
+}
+
+$("playBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", () => {
+  $("done").classList.add("hidden"); $("start").classList.remove("hidden");
+});
+$("hearBtn").addEventListener("click", sayWord);
+$("hintBtn").addEventListener("click", () => {
+  if (!current) return;
+  render(true);
+  $("message").textContent = "The next letter is “" + current.w[placed.length].toUpperCase() + "”.";
+  speak("The next letter is " + current.w[placed.length], 0.8);
+});
+$("undoBtn").addEventListener("click", () => {
+  const t = placed.pop(); if (t) { t.used = false; render(); }
+});
+</script>
+</body>
+</html>
